@@ -29,6 +29,8 @@ import requests
 import yaml
 from bs4 import BeautifulSoup
 
+import analiza_mapy
+
 # curl_cffi udaje prawdziwą przeglądarkę Chrome – portale rzadziej blokują.
 try:
     from curl_cffi import requests as http
@@ -141,6 +143,15 @@ PRICE_RE = re.compile(
     r"(\d{1,3}(?:[ \u00a0.]\d{3})+|\d{4,})(?:[,.]\d{1,2})?\s*(?:zł|PLN)(?!\s*/\s*m)", re.I)
 AREA_RE = re.compile(r"(\d{1,5}(?:[.,]\d{1,2})?)\s*(?:m²|m2|m\.?\s*kw)", re.I)
 ROOMS_RE = re.compile(r"(\d{1,2})\s*[- ]?\s*(?:pok\.?|pokoje|pokoi|pokojowe)", re.I)
+ARY_RE = re.compile(r"(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:arów|ary|ara|ar)\b", re.I)
+HA_RE = re.compile(r"(\d{1,2}(?:[.,]\d{1,4})?)\s*ha\b", re.I)
+
+
+def _float(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
 
 
 def first(regex, text, minimum=None):
@@ -186,6 +197,8 @@ def parse_offer(url, page_html):
     price = area = rooms = None
     full_desc = []   # pełny opis oferty (bez menu, polecanych ofert itp.)
     loc = []         # lokalizacja oferty (miejscowość, gmina, powiat)
+    geo = {}         # współrzędne z portalu: lat, lon, exact (czy dokładne), src
+    city = street = None
 
     # 1) Otodom i inne strony Next.js – dane w __NEXT_DATA__
     nd = soup.find("script", id="__NEXT_DATA__")
@@ -203,6 +216,17 @@ def parse_offer(url, page_html):
                 full_desc.append(str(ad.get("title") or ""))
                 loc.append(json.dumps(ad.get("location") or {}, ensure_ascii=False))
                 loc.append(str(tgt.get("City") or ""))
+                L = ad.get("location") or {}
+                c = L.get("coordinates") or {}
+                lat, lon = _float(c.get("latitude")), _float(c.get("longitude"))
+                if lat and lon:
+                    radius = (L.get("mapDetails") or {}).get("radius")
+                    geo = {"lat": lat, "lon": lon, "exact": not radius, "src": "Otodom"}
+                addr = L.get("address") or {}
+                city = (addr.get("city") or {}).get("name") or city
+                st = addr.get("street") or {}
+                if st.get("name"):
+                    street = f"{st['name']} {st.get('number') or ''}".strip()
         except Exception:
             pass
 
@@ -223,6 +247,10 @@ def parse_offer(url, page_html):
             d = find_key(data, ["description"])
             if d:
                 full_desc.append(str(d))
+            if not geo:
+                lat, lon = _float(find_key(data, ["latitude"])), _float(find_key(data, ["longitude"]))
+                if lat and lon:
+                    geo = {"lat": lat, "lon": lon, "exact": False, "src": "portalu"}
 
     if price is None:
         price = to_num(meta("product:price:amount", "og:price:amount"))
@@ -238,6 +266,27 @@ def parse_offer(url, page_html):
         m = re.search(r'"' + key + r'"\s*:\s*"([^"]{2,60})"', raw)
         if m:
             loc.append(m.group(1))
+            if key == "cityName" and not city:
+                city = m.group(1)
+    # OLX: "map":{"lat":..,"lon":..,"radius":..,"show_detailed":..}
+    if not geo:
+        m = re.search(r'"map"\s*:\s*\{([^{}]*"lat"[^{}]*)\}', raw)
+        if m:
+            inner = m.group(1)
+            g = lambda k: re.search(r'"' + k + r'"\s*:\s*"?([^",}]+)', inner)
+            lat, lon = g("lat"), g("lon")
+            if lat and lon:
+                rad, det = g("radius"), g("show_detailed")
+                exact = bool(det and det.group(1).strip() == "true") and not (rad and _float(rad.group(1)))
+                geo = {"lat": _float(lat.group(1)), "lon": _float(lon.group(1)), "exact": exact, "src": "OLX"}
+    if not geo:
+        la = meta("place:location:latitude", "og:latitude")
+        lo = meta("place:location:longitude", "og:longitude")
+        if _float(la) and _float(lo):
+            geo = {"lat": _float(la), "lon": _float(lo), "exact": False, "src": "portalu"}
+    # OLX i inne: „Powierzchnia: 1 000 m²” w parametrach ogłoszenia
+    m = re.search(r"Powierzchnia\s*:?\s*(?:<[^>]*>\s*)*([\d  .,]+)\s*m(?:²|2)", page_html)
+    olx_area = to_num(m.group(1)) if m else None
     for el in soup.select('[data-testid="location-date"], [data-cy="ad-location"], [aria-label*="Adres"], '
                           '[data-sentry-component="Location"], .breadcrumbs, nav[aria-label="breadcrumb"]'):
         loc.append(el.get_text(" ", strip=True))
@@ -249,8 +298,16 @@ def parse_offer(url, page_html):
     head = f"{title} {desc}"
     if price is None:
         price = first(PRICE_RE, head, 300) or first(PRICE_RE, body, 300)
+    if area is None and olx_area and olx_area >= 5:
+        area = olx_area
     if area is None:
         area = first(AREA_RE, head, 5) or first(AREA_RE, body, 5)
+    if area is None:   # działki często w arach / hektarach
+        area = first(ARY_RE, head) or first(ARY_RE, body)
+        area = area * 100 if area else None
+    if area is None:
+        ha = first(HA_RE, head) or first(HA_RE, body)
+        area = ha * 10000 if ha else None
     if rooms is None:
         rooms = first(ROOMS_RE, head, 1)
 
@@ -263,6 +320,9 @@ def parse_offer(url, page_html):
         # tylko tytuł + opis – do słów kluczowych, żeby nie łapać linków „podobne oferty”
         "core": htmllib.unescape(f"{title} {desc} {' '.join(full_desc)}").lower(),
         "loc": htmllib.unescape(" ".join(loc)).lower(),
+        # do analizy mapy: oryginalna wielkość liter (numer działki, ulica), współrzędne
+        "raw": htmllib.unescape(f"{title} {desc} {' '.join(full_desc)}"),
+        "geo": geo, "city": city, "street": street,
     }
 
 
@@ -413,10 +473,10 @@ def pause(a=2.0, b=5.0):
 
 # ---------------------------------------------------------------- główna logika
 def run_once(cfg, db):
-    max_new = cfg.get("max_new_per_run", 25)
     sent_total = 0
     for s in cfg["searches"]:
         name = s.get("name", "wyszukiwanie")
+        max_new = s.get("max_new_per_run", cfg.get("max_new_per_run", 25))
         for surl in s.get("urls") or []:
             try:
                 links = extract_links(surl, fetch(surl))
@@ -453,15 +513,25 @@ def run_once(cfg, db):
                 except Exception as ex:
                     log.warning("Nie udało się otworzyć %s (%s) – wysyłam sam link", u, ex)
                     o = {"url": u, "portal": portal_of(u) or "", "title": "Nowa oferta (brak szczegółów)",
-                         "desc": "", "price": None, "area": None, "rooms": None, "ppm2": None, "text": "", "core": "", "loc": ""}
+                         "desc": "", "price": None, "area": None, "rooms": None, "ppm2": None, "text": "", "core": "",
+                         "loc": "", "raw": "", "geo": {}, "city": None, "street": None}
                 ok, why = passes(o, s.get("filters"))
                 sig = signature(o)
                 if ok and sig and db.execute("SELECT 1 FROM sent_sig WHERE sig=?", (sig,)).fetchone():
                     ok, why = False, "ta sama oferta była już wysłana z innego portalu"
+                mapa = (s.get("filters") or {}).get("mapa")
+                info = None
+                if ok and mapa:
+                    try:
+                        info = analiza_mapy.analyze(o, mapa)
+                        ok, why = info["ok"], info["why"]
+                    except Exception as ex:   # mapa nie może zatrzymać bota – wysyłamy bez analizy
+                        log.warning("  analiza mapy nieudana: %s", ex)
                 if ok:
                     if sig:
                         db.execute("INSERT OR IGNORE INTO sent_sig VALUES (?,?)", (sig, now))
-                    send(cfg, offer_msg(o, name, (s.get("filters") or {}).get("highlight_any")))
+                    send(cfg, analiza_mapy.message(o, name, info, mapa) if info
+                         else offer_msg(o, name, (s.get("filters") or {}).get("highlight_any")))
                     db.execute("UPDATE seen SET sent=1 WHERE key=?", (offer_key(u),))
                     db.commit()
                     sent_total += 1
@@ -493,6 +563,13 @@ def run_test(cfg):
                     print(f"  przykładowa oferta: {o['title'][:90]}")
                     print(f"    cena={fmt(o['price'])} metraż={fmt(o['area'])} "
                           f"zł/m²={fmt(o['ppm2'])} pokoje={fmt(o['rooms'])} -> filtr: {why}")
+                    mapa = (s.get("filters") or {}).get("mapa")
+                    if mapa:
+                        print(f"    portal podaje: {o.get('geo')} miasto={o.get('city')} ulica={o.get('street')}")
+                        if ok:
+                            info = analiza_mapy.analyze(o, mapa)
+                            print(f"    mapa -> {info['why']}\n" + "\n".join(
+                                "      " + ln for ln in analiza_mapy.message(o, s.get('name'), info, mapa).splitlines()))
                 except Exception as ex:
                     print(f"  nie udało się otworzyć oferty: {ex}")
             pause(1, 3)
