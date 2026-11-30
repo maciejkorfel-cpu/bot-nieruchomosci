@@ -3,7 +3,7 @@
 # Lokale handlowe / pawilony / budynki do 400 tys. zł
 #   1) województwa śląskie + małopolskie
 #   2) cała Polska (oferty już wysłane w części 1 nie przychodzą drugi raz)
-# Działki pod sklep (cała Polska, do 300 tys. zł, 4–10 arów) – z analizą położenia na mapie (analiza_mapy.py)
+# Działki pod sklep (cała Polska, do 300 tys. zł, 4–15 arów) – z analizą położenia na mapie (analiza_mapy.py)
 
 telegram:
   token: "WKLEJ_TUTAJ_TOKEN_OD_BOTFATHER"   # w GitHubie token jest w sekretach – tu nic nie wpisuj
@@ -75,7 +75,7 @@ wspolne:
     price_min: 10000             # odcina dzierżawę / najem (kwoty miesięczne)
     price_max: 300000
     area_min: 400                # 100 m² sklepu + parking; zmień, jeśli chcesz mniejsze
-    area_max: 1000               # do 10 arów
+    area_max: 1500               # do 15 arów
     reject_title_if_any: ["rolna", "rolne", "leśna", "lesna", "rekreacyjn", "ogródek", "ogród działkowy",
                           "ogrod dzialkowy", "siedlisk", "dzierżaw", "do wynajęcia", "wynajmę"]
     reject_title_unless_any: ["budowlan", "usług", "uslug", "handlow", "komercyjn", "inwestycyjn"]
@@ -106,8 +106,8 @@ searches:
   - name: "PL · Działka pod sklep"
     max_new_per_run: 30
     urls:
-      - "https://www.otodom.pl/pl/wyniki/sprzedaz/dzialka/cala-polska?priceMax=300000&areaMin=400&areaMax=1000&by=LATEST&direction=DESC"
-      - "https://www.olx.pl/nieruchomosci/dzialki/sprzedaz/?search%5Bfilter_float_price:to%5D=300000&search%5Bfilter_float_m:from%5D=400&search%5Bfilter_float_m:to%5D=1000&search%5Border%5D=created_at:desc"
+      - "https://www.otodom.pl/pl/wyniki/sprzedaz/dzialka/cala-polska?priceMax=300000&areaMin=400&areaMax=1500&by=LATEST&direction=DESC"
+      - "https://www.olx.pl/nieruchomosci/dzialki/sprzedaz/?search%5Bfilter_float_price:to%5D=300000&search%5Bfilter_float_m:from%5D=400&search%5Bfilter_float_m:to%5D=1500&search%5Border%5D=created_at:desc"
       - "https://www.olx.pl/nieruchomosci/dzialki/sprzedaz/q-us%C5%82ugowa/?search%5Bfilter_float_price:to%5D=300000&search%5Border%5D=created_at:desc"
       - "https://gratka.pl/nieruchomosci/dzialki-grunty/sprzedaz?sort=newest"
       - "https://www.domiporta.pl/dzialka/sprzedam"

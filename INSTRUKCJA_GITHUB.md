@@ -45,7 +45,7 @@ Otwórz `config.yaml` w repozytorium, kliknij ikonę ołówka, zmień plik i zap
 - Bot zatrzymuje się po usunięciu repozytorium albo po kliknięciu **Disable workflow** w zakładce Actions.
 
 ## Działki pod sklep (analiza mapy)
-Wyszukiwanie **„PL · Działka pod sklep”** w `config.yaml` szuka w całej Polsce działek do 300 tys. zł i 4–10 arów (usługowych i budowlanych). Rolne, leśne i rekreacyjne odrzuca. Każdą nową działkę bot sprawdza na mapie (`analiza_mapy.py`):
+Wyszukiwanie **„PL · Działka pod sklep”** w `config.yaml` szuka w całej Polsce działek do 300 tys. zł i 4–15 arów (usługowych i budowlanych). Rolne, leśne i rekreacyjne odrzuca. Każdą nową działkę bot sprawdza na mapie (`analiza_mapy.py`):
 - **Położenie**: numer działki z opisu → dokładna działka z rządowej ewidencji (ULDK). Jeśli go nie ma, bierze pinezkę z portalu albo adres z ogłoszenia. Gdy znana jest tylko miejscowość, powiadomienie oznacza położenie jako przybliżone.
 - **Przy głównej drodze**: do 80 m od drogi krajowej, wojewódzkiej albo powiatowej / głównej ulicy.
 - **Osiedle**: co najmniej 3 bloki albo 200 budynków w promieniu 500 m.
