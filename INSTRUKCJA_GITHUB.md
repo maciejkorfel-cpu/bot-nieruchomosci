@@ -43,3 +43,15 @@ Otwórz `config.yaml` w repozytorium, kliknij ikonę ołówka, zmień plik i zap
 - GitHub często opóźnia zaplanowane uruchomienia o 5–15 minut, a przy dużym obciążeniu bywa, że pominie jakiś przebieg.
 - Jeśli w repozytorium przez 60 dni nic się nie zmieni, GitHub wyłącza harmonogram. Bot sam zapisuje zmiany przy nowych ofertach, więc zwykle to nie grozi. Gdyby jednak harmonogram się wyłączył, w zakładce Actions kliknij **Enable workflow**.
 - Bot zatrzymuje się po usunięciu repozytorium albo po kliknięciu **Disable workflow** w zakładce Actions.
+
+## Działki pod sklep (analiza mapy)
+Wyszukiwanie **„PL · Działka pod sklep”** w `config.yaml` szuka w całej Polsce działek do 300 tys. zł i 4–15 arów (usługowych i budowlanych). Rolne, leśne i rekreacyjne odrzuca. Każdą nową działkę bot sprawdza na mapie (`analiza_mapy.py`):
+- **Położenie**: numer działki z opisu → dokładna działka z rządowej ewidencji (ULDK). Jeśli go nie ma, bierze pinezkę z portalu albo adres z ogłoszenia. Gdy znana jest tylko miejscowość, powiadomienie oznacza położenie jako przybliżone.
+- **Przy głównej drodze**: do 80 m od drogi krajowej, wojewódzkiej albo powiatowej / głównej ulicy.
+- **Osiedle**: co najmniej 3 bloki albo 200 budynków w promieniu 500 m.
+- **Konkurencja**: Żabka, Biedronka, Dino itp. w promieniu 1 km. Bot podaje je w powiadomieniu.
+- W powiadomieniu są linki: **Google Maps**, **Street View** i **Geoportal** (granice działki).
+
+Działka przechodzi, jeśli jest przy głównej drodze **albo** na osiedlu **albo** opis o tym wspomina (np. „przy drodze krajowej”, „osiedle”). Gdy położenie jest przybliżone, liczy się tylko opis. Progi zmieniasz w sekcji `mapa:` w `config.yaml`.
+
+Mapy (OpenStreetMap, ULDK) są darmowe i nie wymagają klucza. Opcjonalnie możesz dodać sekret `GOOGLE_MAPS_KEY` (klucz Google Geocoding API), żeby adresy z ogłoszeń szukał Google zamiast OpenStreetMap.

@@ -3,6 +3,7 @@
 # Lokale handlowe / pawilony / budynki do 400 tys. zł
 #   1) województwa śląskie + małopolskie
 #   2) cała Polska (oferty już wysłane w części 1 nie przychodzą drugi raz)
+# Działki pod sklep (cała Polska, do 300 tys. zł, 4–15 arów) – z analizą położenia na mapie (analiza_mapy.py)
 
 telegram:
   token: "WKLEJ_TUTAJ_TOKEN_OD_BOTFATHER"   # w GitHubie token jest w sekretach – tu nic nie wpisuj
@@ -70,7 +71,50 @@ wspolne:
     highlight_any: *grunt
     require_known: false
 
+  f_dzialka_sklep: &f_dzialka_sklep   # działka pod sklep ~100 m² na wynajem dla sieci – cała Polska
+    price_min: 10000             # odcina dzierżawę / najem (kwoty miesięczne)
+    price_max: 300000
+    area_min: 400                # 100 m² sklepu + parking; zmień, jeśli chcesz mniejsze
+    area_max: 1500               # do 15 arów
+    reject_title_if_any: ["rolna", "rolne", "leśna", "lesna", "rekreacyjn", "ogródek", "ogród działkowy",
+                          "ogrod dzialkowy", "siedlisk", "dzierżaw", "do wynajęcia", "wynajmę"]
+    reject_title_unless_any: ["budowlan", "usług", "uslug", "handlow", "komercyjn", "inwestycyjn"]
+    exclude_any: *wyklucz
+    require_known: false
+    mapa:
+      droga_max_m: 80            # „przy głównej drodze” = do 80 m od drogi krajowej/wojewódzkiej/powiatowej
+      droga_szukaj_m: 300        # w jakim promieniu szukać drogi (do opisu w powiadomieniu)
+      osiedle_promien_m: 500
+      osiedle_min_blokow: 3      # „osiedle” = min. 3 bloki…
+      osiedle_min_budynkow: 200  # …albo min. 200 budynków w promieniu 500 m
+      sklepy_promien_m: 1000     # konkurencja: Żabka, Biedronka, Dino, Lewiatan…
+      uslugi_promien_m: 300
+      tylko_przy_drodze: false   # true = wysyłaj tylko działki przy głównej drodze (bez samych osiedli)
+      przyblizone_wysylaj: false # true = wysyłaj też działki z przybliżonym położeniem bez słów w opisie
+      # gdy położenie jest przybliżone, decydują słowa z opisu ("re:" = wyrażenie regularne)
+      droga_slowa: ["droga krajow", "drodze krajow", "drogi krajow", "droga wojewódzk", "drodze wojewódzk",
+                    "drogi wojewódzk", "droga powiatow", "drodze powiatow", "główna droga", "głównej drodze",
+                    "głównej drogi", "główna ulica", "głównej ulicy", "ruchliw", "natężenie ruchu", "natężeniu ruchu",
+                    "przy drodze", "bezpośrednio przy", "re:\\bd[kw]\\s?\\d{1,3}\\b", "re:\\b(?:dk|dw)\\s?nr\\s?\\d{1,3}"]
+      osiedle_slowa: ["osiedl", "bloki", "bloków", "blokami", "blokowisk", "zabudowa wielorodzinn",
+                      "zabudowy wielorodzinn", "centrum miejscowości", "centrum wsi", "w centrum"]
+      plan_slowa: ["usługow", "uslugow", "handlow", "komercyjn", "pod sklep", "pod działalność",
+                   "pod dzialalnosc", "mpzp", "warunki zabudowy", "warunkami zabudowy", "inwestycyjn"]
+
 searches:
+  # ================= DZIAŁKA POD SKLEP – cała Polska, z analizą mapy =================
+  - name: "PL · Działka pod sklep"
+    max_new_per_run: 30
+    urls:
+      - "https://www.otodom.pl/pl/wyniki/sprzedaz/dzialka/cala-polska?priceMax=300000&areaMin=400&areaMax=1500&by=LATEST&direction=DESC"
+      - "https://www.olx.pl/nieruchomosci/dzialki/sprzedaz/?search%5Bfilter_float_price:to%5D=300000&search%5Bfilter_float_m:from%5D=400&search%5Bfilter_float_m:to%5D=1500&search%5Border%5D=created_at:desc"
+      - "https://www.olx.pl/nieruchomosci/dzialki/sprzedaz/q-us%C5%82ugowa/?search%5Bfilter_float_price:to%5D=300000&search%5Border%5D=created_at:desc"
+      - "https://gratka.pl/nieruchomosci/dzialki-grunty/sprzedaz?sort=newest"
+      - "https://www.domiporta.pl/dzialka/sprzedam"
+      - "https://www.morizon.pl/dzialki/"
+      - "https://adresowo.pl/dzialki/"
+    filters: *f_dzialka_sklep
+
   # ================= 0) KĘTY I OKOLICE – domy i działki =================
   # (na początku listy, żeby oferty z tych miejscowości były sprawdzane przed innymi wyszukiwaniami)
   - name: "Kęty i okolice · Dom"
